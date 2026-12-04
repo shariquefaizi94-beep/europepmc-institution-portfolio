@@ -22,6 +22,9 @@ mvn spring-boot:run
 
 ## Try it
 
+Open http://localhost:8080/ for a search page (a single static file,
+`src/main/resources/static/index.html`, calling the endpoint below), or use curl:
+
 ```bash
 curl 'localhost:8080/institution-portfolio?institution=University%20of%20Cambridge&limit=5&publicationsPerGrant=3'
 curl 'localhost:8080/institution-portfolio?institution=University%20of%20Manchester'
