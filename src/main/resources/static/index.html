@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Institution funding portfolio</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #1c2430; --muted: #5d6877; --line: #dde1e7;
+    --accent: #1d5fd1; --good: #1b7a43; --warn: #8a5a00; --bad: #b3261e;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151a; --card: #1b2028; --text: #e6e9ef; --muted: #9aa5b5; --line: #2e3541;
+      --accent: #7aa7ff; --good: #63cf8e; --warn: #e3b341; --bad: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  h2 { font-size: 1.05rem; margin: 0 0 6px; }
+  a { color: var(--accent); }
+  .muted { color: var(--muted); font-size: .9rem; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-top: 16px; }
+  form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); }
+  label.grow { flex: 1 1 280px; }
+  input, button { font: inherit; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+  input[type=number] { width: 110px; }
+  button { background: var(--accent); border-color: var(--accent); color: var(--card); font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .badge { display: inline-block; padding: 1px 8px; border: 1px solid currentColor; border-radius: 99px; font-size: .75rem; white-space: nowrap; }
+  .good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); } .neutral { color: var(--muted); }
+  .error { color: var(--bad); }
+  ul { padding-left: 18px; margin: 8px 0 0; }
+  li { margin-bottom: 8px; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Institution funding portfolio</h1>
+  <div class="muted">Grants from the Europe PMC Grants API, with publications linked to each award.</div>
+
+  <form id="form" class="card">
+    <label class="grow">Institution
+      <input name="institution" required minlength="2" maxlength="200" value="University of Cambridge">
+    </label>
+    <label>Grants (1–10)
+      <input name="limit" type="number" min="1" max="10" value="5" required>
+    </label>
+    <label>Publications each (1–5)
+      <input name="publicationsPerGrant" type="number" min="1" max="5" value="3" required>
+    </label>
+    <button id="submit">Search</button>
+  </form>
+
+  <div id="status" class="muted card" role="status" hidden></div>
+  <div id="results"></div>
+</main>
+
+<script>
+  const LOOKUP = {
+    FOUND: ["Confirmed publications", "good"],
+    UNCERTAIN: ["Uncertain matches", "warn"],
+    NONE_FOUND: ["No publications found", "neutral"],
+    LOOKUP_FAILED: ["Lookup failed", "bad"],
+    NOT_ATTEMPTED: ["Not looked up (no grant ID)", "neutral"]
+  };
+  const MATCH = {
+    FUNDER_CONFIRMED: ["Funder confirmed", "good"],
+    FUNDER_NOT_REPORTED: ["Funder not reported", "warn"],
+    FUNDER_DIFFERS: ["Funder differs", "bad"],
+    GRANT_NOT_LISTED: ["Grant not listed", "warn"]
+  };
+
+  const form = document.getElementById("form");
+  const button = document.getElementById("submit");
+  const statusBox = document.getElementById("status");
+  const results = document.getElementById("results");
+
+  // API text is only ever added as text nodes, never parsed as HTML.
+  function el(tag, className, ...children) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.append(...children.filter(c => c !== null && c !== undefined && c !== ""));
+    return node;
+  }
+
+  const badge = ([label, tone]) => el("span", "badge " + tone, label);
+
+  function setStatus(message, isError) {
+    statusBox.hidden = !message;
+    statusBox.className = "card " + (isError ? "error" : "muted");
+    statusBox.textContent = message;
+  }
+
+  function publicationItem(p) {
+    let title = p.title || p.key;
+    if (p.source && p.id) {
+      const link = el("a", "", title);
+      link.href = "https://europepmc.org/article/" + encodeURIComponent(p.source) + "/" + encodeURIComponent(p.id);
+      link.target = "_blank";
+      link.rel = "noopener";
+      title = link;
+    }
+    const details = [p.journal, p.pubYear, p.key].filter(Boolean).join(" · ");
+    return el("li", "", title, el("div", "muted", details + " ", badge(MATCH[p.fundingMatch] || [p.fundingMatch, "neutral"])));
+  }
+
+  function grantCard(g) {
+    const lookup = g.publicationLookup;
+    const inst = g.institution;
+    const where = [inst.name, inst.department].filter(Boolean).join(", ");
+    return el("article", "card",
+      el("h2", "", g.title || "(untitled grant)"),
+      el("div", "muted", [g.funder || "(funder not reported)", g.id || "(no grant ID)"].join(" · ")),
+      el("div", "muted", where + (inst.exactNameMatch ? "" : " (name variant)")),
+      el("div", "", badge(LOOKUP[lookup.status] || [lookup.status, "neutral"])),
+      lookup.error ? el("div", "error", lookup.error) : null,
+      g.publications.length ? el("ul", "", ...g.publications.map(publicationItem)) : null);
+  }
+
+  function render(data) {
+    const search = data.grantSearch;
+    const summary = data.summary;
+    const total = search.totalHitsReported === null ? "" : " of " + search.totalHitsReported + " reported";
+    results.replaceChildren(
+      el("div", "card",
+        el("h2", "", search.returned ? "Showing " + search.returned + total + " grants" : "No grants found"),
+        el("div", "muted", summary.uniquePublications + " unique publications. " + summary.scope)),
+      ...data.grants.map(grantCard),
+      el("div", "card muted", el("h2", "", "Caveats"), el("ul", "", ...data.caveats.map(c => el("li", "", c)))));
+  }
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    button.disabled = true;
+    results.replaceChildren();
+    setStatus("Searching… this can take up to about 40 seconds when Europe PMC is slow.");
+    try {
+      const response = await fetch("institution-portfolio?" + new URLSearchParams(new FormData(form)));
+      const data = await response.json();
+      if (!response.ok) {
+        const detail = data.errors ? data.errors.join("; ") : data.detail;
+        setStatus((data.title || "Request failed") + " (HTTP " + response.status + "): " + (detail || ""), true);
+        return;
+      }
+      render(data);
+      setStatus("");
+    } catch (e) {
+      setStatus("Could not reach the service: " + e.message, true);
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
