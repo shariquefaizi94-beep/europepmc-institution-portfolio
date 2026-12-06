@@ -1,0 +1,195 @@
+{
+ "schema_version": 1,
+ "diagram_type": "sequence",
+ "meta": {
+  "title": "One portfolio request: one grant search, N parallel lookups",
+  "output": "portfolio-request-sequence.html",
+  "quality_profile": "showcase",
+  "locale": "en",
+  "repository": {
+   "url": "https://github.com/shariquefaizi94-beep/europepmc-institution-portfolio",
+   "provider": "github",
+   "link_mode": "web",
+   "revision": "cf228f3825ec06e610ef90c43c4fc824bb967ebe"
+  }
+ },
+ "participants": [
+  {
+   "id": "client",
+   "type": "external",
+   "label": "Client",
+   "sublabel": "browser or curl"
+  },
+  {
+   "id": "svc",
+   "type": "backend",
+   "label": "Portfolio API",
+   "sublabel": "controller + service",
+   "sources": [
+    {
+     "path": "src/main/java/com/example/portfolio/web/PortfolioController.java",
+     "line": 32,
+     "label": "GET /institution-portfolio"
+    },
+    {
+     "path": "src/main/java/com/example/portfolio/service/PortfolioService.java",
+     "line": 68,
+     "label": "build()"
+    }
+   ]
+  },
+  {
+   "id": "pool",
+   "type": "backend",
+   "label": "Lookup pool",
+   "sublabel": "4 threads, shared",
+   "sources": [
+    {
+     "path": "src/main/java/com/example/portfolio/config/HttpConfig.java",
+     "line": 30,
+     "end_line": 33,
+     "label": "fixed thread pool"
+    }
+   ]
+  },
+  {
+   "id": "grist",
+   "type": "cloud",
+   "label": "Grants API",
+   "sublabel": "Europe PMC Grist",
+   "sources": [
+    {
+     "path": "src/main/java/com/example/portfolio/europepmc/GristGrantsClient.java",
+     "line": 29,
+     "label": "search()"
+    }
+   ]
+  },
+  {
+   "id": "art",
+   "type": "cloud",
+   "label": "Articles API",
+   "sublabel": "Europe PMC search",
+   "sources": [
+    {
+     "path": "src/main/java/com/example/portfolio/europepmc/EuropePmcArticlesClient.java",
+     "line": 28,
+     "label": "search()"
+    }
+   ]
+  }
+ ],
+ "segments": [
+  {
+   "from": 150,
+   "to": 285,
+   "label": "Find grants"
+  },
+  {
+   "from": 295,
+   "to": 480,
+   "label": "Link publications in parallel"
+  },
+  {
+   "from": 500,
+   "to": 580,
+   "label": "Respond"
+  }
+ ],
+ "messages": [
+  {
+   "id": "m1",
+   "from": "client",
+   "to": "svc",
+   "y": 170,
+   "label": "GET ?institution=\u2026",
+   "variant": "emphasis"
+  },
+  {
+   "id": "m2",
+   "from": "svc",
+   "to": "grist",
+   "y": 205,
+   "label": "aff:\"<name>\"",
+   "variant": "emphasis",
+   "note": "a Grist failure fails the request"
+  },
+  {
+   "id": "m3",
+   "from": "grist",
+   "to": "svc",
+   "y": 260,
+   "label": "grants, first page",
+   "variant": "return"
+  },
+  {
+   "id": "m4",
+   "from": "svc",
+   "to": "pool",
+   "y": 315,
+   "label": "start every lookup",
+   "note": "before waiting on any"
+  },
+  {
+   "id": "m5",
+   "from": "pool",
+   "to": "art",
+   "y": 365,
+   "label": "GRANT_ID:\"<id>\" \u00d7 N",
+   "variant": "emphasis",
+   "note": "at most 4 in flight"
+  },
+  {
+   "id": "m6",
+   "from": "art",
+   "to": "pool",
+   "y": 415,
+   "label": "articles + grantsList",
+   "variant": "return"
+  },
+  {
+   "id": "m7",
+   "from": "pool",
+   "to": "svc",
+   "y": 450,
+   "label": "labelled matches",
+   "variant": "return",
+   "note": "a failed lookup marks only its grant"
+  },
+  {
+   "id": "m8",
+   "from": "svc",
+   "to": "client",
+   "y": 530,
+   "label": "portfolio JSON, Grist order",
+   "variant": "return",
+   "note": "25 s deadline; late lookups cancelled"
+  }
+ ],
+ "activations": [
+  {
+   "participant": "svc",
+   "from": 165,
+   "to": 536,
+   "type": "backend"
+  },
+  {
+   "participant": "grist",
+   "from": 200,
+   "to": 266,
+   "type": "cloud"
+  },
+  {
+   "participant": "pool",
+   "from": 310,
+   "to": 456,
+   "type": "backend"
+  },
+  {
+   "participant": "art",
+   "from": 360,
+   "to": 421,
+   "type": "cloud"
+  }
+ ]
+}

@@ -174,6 +174,19 @@ the upstream.
 All of these are in `application.yml` and overridable via env vars
 (e.g. `PORTFOLIO_MAX_CONCURRENT_LOOKUPS=2`).
 
+### One request, end to end
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/request-sequence-dark.svg">
+    <img src="assets/diagrams/request-sequence-light.svg" alt="Sequence of one request: the client calls the Portfolio API, which searches the Europe PMC Grants API by affiliation; it then starts every per-grant lookup on a shared four-thread pool, which queries the Articles API by grant ID; labelled matches come back per grant, and the API answers in Grist order within a 25-second deadline, cancelling late lookups." width="760">
+  </picture>
+</p>
+
+Only the grant search can fail the whole request. Each publication lookup fails on its own grant, and the 25-second deadline cancels lookups that have not started, so Europe PMC is not called after the response has gone.
+
+<sub>Made with [Archify](https://github.com/tt-a1i/archify); each step links to the code that implements it in [`assets/diagrams/request-sequence.archify.json`](assets/diagrams/request-sequence.archify.json).</sub>
+
 ## Tests
 
 `mvn test` – nothing hits live Europe PMC. Client tests run against a small local HTTP stub, so
