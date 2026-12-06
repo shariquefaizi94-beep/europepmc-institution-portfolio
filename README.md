@@ -1,6 +1,7 @@
 # Europe PMC – institution funding portfolio
 
 [![Stars](https://img.shields.io/github/stars/shariquefaizi94-beep/europepmc-institution-portfolio?style=social)](https://github.com/shariquefaizi94-beep/europepmc-institution-portfolio/stargazers)
+[![Release](https://img.shields.io/github/v/release/shariquefaizi94-beep/europepmc-institution-portfolio?logo=github)](https://github.com/shariquefaizi94-beep/europepmc-institution-portfolio/releases/latest)
 ![Java 21](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)
 ![Spring Boot 3.5](https://img.shields.io/badge/Spring_Boot-3.5-6DB33F?logo=springboot&logoColor=white)
 
@@ -11,6 +12,12 @@ need grant IDs or Grist query syntax.
 Java 21, Spring Boot 3.5, Maven. No DB, no extra libraries beyond Spring Web + validation.
 
 ## Run it
+
+Fastest: run the published container image.
+
+```bash
+docker run --rm -p 8080:8080 ghcr.io/shariquefaizi94-beep/europepmc-institution-portfolio
+```
 
 ```bash
 docker build -t institution-portfolio .
