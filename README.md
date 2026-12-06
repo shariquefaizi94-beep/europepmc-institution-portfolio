@@ -1,5 +1,9 @@
 # Europe PMC – institution funding portfolio
 
+[![Stars](https://img.shields.io/github/stars/shariquefaizi94-beep/europepmc-institution-portfolio?style=social)](https://github.com/shariquefaizi94-beep/europepmc-institution-portfolio/stargazers)
+![Java 21](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)
+![Spring Boot 3.5](https://img.shields.io/badge/Spring_Boot-3.5-6DB33F?logo=springboot&logoColor=white)
+
 Small Spring Boot service: give it a university name, it finds awards in the Europe PMC Grants API
 (Grist) and attaches publications linked to each award from the Articles API. The caller doesn't
 need grant IDs or Grist query syntax.
@@ -94,6 +98,17 @@ Per-publication `fundingMatch`: `FUNDER_CONFIRMED`, `FUNDER_NOT_REPORTED`, `FUND
 `GRANT_NOT_LISTED`.
 
 ## How it works
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/architecture-dark.svg">
+    <img src="assets/diagrams/architecture-light.svg" alt="Europe PMC institution portfolio: a browser search page sends the institution name to PortfolioController, which validates it and calls PortfolioService; the service finds grants through GristGrantsClient and runs per-grant article lookups on a bounded four-thread pool through ArticlesClient; both clients use EuropePmcHttp to call the Europe PMC APIs; GrantLinker labels each grant-to-publication match" width="680">
+  </picture>
+</p>
+
+One grant search, then a bounded set of parallel article lookups; a failed lookup is reported on its own grant instead of failing the request, and GrantLinker labels each match rather than presenting weak matches as verified.
+
+<sub>Diagram made with [Archify](https://github.com/tt-a1i/archify); every component is traced to the source lines that implement it in [`assets/diagrams/architecture.archify.json`](assets/diagrams/architecture.archify.json).</sub>
 
 ```
 PortfolioController   validation

@@ -1,0 +1,213 @@
+{
+ "schema_version": 1,
+ "diagram_type": "architecture",
+ "meta": {
+  "title": "Europe PMC institution portfolio \u2014 grants and linked publications",
+  "output": "europepmc-architecture.html",
+  "quality_profile": "showcase",
+  "locale": "en",
+  "repository": {
+   "url": "https://github.com/shariquefaizi94-beep/europepmc-institution-portfolio",
+   "provider": "github",
+   "link_mode": "web",
+   "revision": "1c80bd63416af1a5dccb641385ef2a3de786f5b2"
+  }
+ },
+ "layout": {
+  "mode": "auto"
+ },
+ "components": [
+  {
+   "id": "client",
+   "type": "external",
+   "label": "Client",
+   "sublabel": "browser"
+  },
+  {
+   "id": "page",
+   "type": "frontend",
+   "label": "Search page",
+   "sublabel": "static index.html",
+   "sources": [
+    {
+     "path": "src/main/resources/static/index.html",
+     "label": "search page"
+    }
+   ]
+  },
+  {
+   "id": "controller",
+   "type": "backend",
+   "label": "PortfolioController",
+   "sublabel": "GET /institution-portfolio",
+   "tag": "validation",
+   "sources": [
+    {
+     "path": "src/main/java/com/example/portfolio/web/PortfolioController.java",
+     "line": 32,
+     "label": "endpoint"
+    }
+   ]
+  },
+  {
+   "id": "service",
+   "type": "backend",
+   "label": "PortfolioService",
+   "sublabel": "1 grant search, N article lookups",
+   "sources": [
+    {
+     "path": "src/main/java/com/example/portfolio/service/PortfolioService.java",
+     "line": 68,
+     "label": "build()"
+    }
+   ]
+  },
+  {
+   "id": "pool",
+   "type": "backend",
+   "label": "Bounded lookup pool",
+   "sublabel": "4 threads \u00b7 25 s deadline",
+   "tag": "LOOKUP_FAILED per grant",
+   "sources": [
+    {
+     "path": "src/main/java/com/example/portfolio/config/HttpConfig.java",
+     "line": 31,
+     "end_line": 33,
+     "label": "fixed pool"
+    },
+    {
+     "path": "src/main/resources/application.yml",
+     "line": 16,
+     "end_line": 18,
+     "label": "4 threads, 25 s"
+    }
+   ]
+  },
+  {
+   "id": "linker",
+   "type": "security",
+   "label": "GrantLinker",
+   "sublabel": "match rules, pure functions",
+   "tag": "FUNDER_CONFIRMED",
+   "sources": [
+    {
+     "path": "src/main/java/com/example/portfolio/service/GrantLinker.java",
+     "line": 24,
+     "end_line": 52,
+     "label": "toPublications()"
+    }
+   ]
+  },
+  {
+   "id": "grist",
+   "type": "backend",
+   "label": "GristGrantsClient",
+   "sublabel": "aff: query, escaped",
+   "sources": [
+    {
+     "path": "src/main/java/com/example/portfolio/europepmc/GristGrantsClient.java",
+     "line": 29,
+     "label": "search()"
+    }
+   ]
+  },
+  {
+   "id": "articles",
+   "type": "backend",
+   "label": "ArticlesClient",
+   "sublabel": "GRANT_ID: query",
+   "sources": [
+    {
+     "path": "src/main/java/com/example/portfolio/europepmc/EuropePmcArticlesClient.java",
+     "line": 28,
+     "label": "search()"
+    }
+   ]
+  },
+  {
+   "id": "http",
+   "type": "backend",
+   "label": "EuropePmcHttp",
+   "sublabel": "timeouts, UpstreamException",
+   "sources": [
+    {
+     "path": "src/main/java/com/example/portfolio/europepmc/EuropePmcHttp.java",
+     "line": 18,
+     "label": "HTTP wrapper"
+    }
+   ]
+  },
+  {
+   "id": "epmc",
+   "type": "cloud",
+   "label": "Europe PMC APIs",
+   "sublabel": "Grist grants \u00b7 Articles"
+  }
+ ],
+ "connections": [
+  {
+   "id": "c-p",
+   "from": "client",
+   "to": "page",
+   "label": "institution name",
+   "variant": "emphasis"
+  },
+  {
+   "id": "p-c",
+   "from": "page",
+   "to": "controller",
+   "label": "JSON request",
+   "variant": "emphasis"
+  },
+  {
+   "id": "c-s",
+   "from": "controller",
+   "to": "service",
+   "label": "validated params",
+   "variant": "emphasis"
+  },
+  {
+   "id": "s-g",
+   "from": "service",
+   "to": "grist",
+   "label": "find grants",
+   "variant": "emphasis"
+  },
+  {
+   "id": "s-pool",
+   "from": "service",
+   "to": "pool",
+   "label": "per-grant lookups"
+  },
+  {
+   "id": "pool-a",
+   "from": "pool",
+   "to": "articles",
+   "label": "articles by grant"
+  },
+  {
+   "id": "s-l",
+   "from": "service",
+   "to": "linker",
+   "label": "label matches",
+   "variant": "security"
+  },
+  {
+   "id": "g-h",
+   "from": "grist",
+   "to": "http"
+  },
+  {
+   "id": "a-h",
+   "from": "articles",
+   "to": "http"
+  },
+  {
+   "id": "h-e",
+   "from": "http",
+   "to": "epmc",
+   "label": "HTTPS",
+   "variant": "emphasis"
+  }
+ ]
+}
